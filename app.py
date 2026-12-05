@@ -14,7 +14,7 @@ st.set_page_config(
 )
 
 MODEL_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "credit_rf_model.pkl")
-DEFAULT_EXCHANGE_RATE = 25000
+DEFAULT_PPP_RATE = 5000  # Hệ số quy đổi ngang giá thu nhập (5.000 VNĐ ≈ 1 USD dữ liệu Mỹ)
 
 # CSS bảng màu pastel dễ thương, bo góc mềm mại và dễ đọc
 st.markdown(
@@ -194,40 +194,40 @@ FEATURE_VN_NAMES = {
 PRESETS = {
     "Tự nhập thủ công": None,
     "Kịch bản 1: Khách hàng An toàn (Duyệt tự động)": {
-        "desc": "Thu nhập ổn định 1,8 tỷ/năm, vay 200 triệu (11,1%), hạng A, chưa từng vỡ nợ.",
+        "desc": "Thu nhập 30 triệu/tháng (360 triệu/năm), vay 40 triệu (11,1%), hạng A, chưa từng vỡ nợ.",
         "age": 32,
-        "income_vnd": 1_800_000_000,
+        "income_vnd": 360_000_000,
         "emp": 7,
         "home": "Đang trả góp mua nhà (MORTGAGE)",
         "intent": "Học tập / Giáo dục (EDUCATION)",
         "grade": "A",
-        "amnt_vnd": 200_000_000,
+        "amnt_vnd": 40_000_000,
         "rate": 7.5,
         "default": "Không (N)",
         "hist": 8,
     },
     "Kịch bản 2: Khách hàng Ranh giới (Thẩm định thủ công)": {
-        "desc": "Thu nhập 1 tỷ/năm, vay 280 triệu (28%), đang thuê nhà, hạng C, lãi suất 13,5%.",
+        "desc": "Thu nhập ~16,7 triệu/tháng (200 triệu/năm), vay 56 triệu (28%), thuê nhà, hạng C, lãi 13,5%.",
         "age": 27,
-        "income_vnd": 1_000_000_000,
+        "income_vnd": 200_000_000,
         "emp": 3,
         "home": "Đang thuê nhà (RENT)",
         "intent": "Sửa chữa nhà cửa (HOMEIMPROVEMENT)",
         "grade": "C",
-        "amnt_vnd": 280_000_000,
+        "amnt_vnd": 56_000_000,
         "rate": 13.5,
         "default": "Không (N)",
         "hist": 4,
     },
     "Kịch bản 3: Khách hàng Rủi ro cao (Khuyến nghị từ chối)": {
-        "desc": "Thu nhập 800 triệu/năm, vay 325 triệu (40,6%), hạng D, có tiền sử vỡ nợ.",
+        "desc": "Thu nhập ~13,3 triệu/tháng (160 triệu/năm), vay 65 triệu (40,6%), hạng D, có tiền sử vỡ nợ.",
         "age": 24,
-        "income_vnd": 800_000_000,
+        "income_vnd": 160_000_000,
         "emp": 1,
         "home": "Đang thuê nhà (RENT)",
         "intent": "Hợp nhất nợ cũ (DEBTCONSOLIDATION)",
         "grade": "D",
-        "amnt_vnd": 325_000_000,
+        "amnt_vnd": 65_000_000,
         "rate": 16.5,
         "default": "Có (Y)",
         "hist": 3,
@@ -306,8 +306,8 @@ def validate_inputs(
 
     if income_usd < 14000:
         warnings.append(
-            f"Thu nhập quy đổi (**{income_usd:,.0f} USD/năm**) ở mức thấp so với mặt bằng dữ liệu gốc (Hoa Kỳ), "
-            "nên mô hình có thể đánh giá xác suất rủi ro cao hơn thực tế tại Việt Nam."
+            "Mức thu nhập quy đổi tương đương khá thấp so với mặt bằng dữ liệu gốc, "
+            "mô hình có thể đánh giá xác suất rủi ro thận trọng hơn."
         )
 
     return errors, warnings
@@ -425,14 +425,14 @@ with st.sidebar:
         st.caption(f"📝 *{p['desc']}*")
 
     st.divider()
-    st.subheader("💱 Quy đổi tiền tệ")
+    st.subheader("💱 Quy đổi ngang giá (VNĐ → USD)")
     exchange_rate = st.number_input(
-        "Tỷ giá quy đổi (VNĐ / 1 USD)",
-        min_value=15_000,
-        max_value=35_000,
+        "Hệ số quy đổi thu nhập (VNĐ / 1 USD gốc)",
+        min_value=3_000,
+        max_value=30_000,
         step=500,
-        value=DEFAULT_EXCHANGE_RATE,
-        help="Mô hình AI được huấn luyện trên dữ liệu chuẩn quốc tế (USD). Hệ thống tự quy đổi VNĐ sang USD theo tỷ giá này trước khi suy luận.",
+        value=DEFAULT_PPP_RATE,
+        help="Dữ liệu huấn luyện gốc lấy tại Mỹ (trung vị 55.000 USD/năm). Dùng hệ số ngang giá thu nhập 5.000 VNĐ/USD để phản ánh sát mặt bằng lương thực tế tại Việt Nam (~23 triệu/tháng).",
     )
 
     st.divider()
@@ -464,11 +464,11 @@ with col1:
         )
         income_vnd = st.number_input(
             "Thu nhập hằng năm (VNĐ)",
-            min_value=100_000_000,
-            max_value=50_000_000_000,
-            step=25_000_000,
+            min_value=48_000_000,
+            max_value=10_000_000_000,
+            step=10_000_000,
             format="%d",
-            value=p["income_vnd"] if p else 1_250_000_000,
+            value=p["income_vnd"] if p else 240_000_000,
             key=f"income_{selected_preset}",
             help="Tổng thu nhập gộp trong 12 tháng tính bằng VNĐ.",
         )
@@ -510,11 +510,11 @@ with col2:
         st.subheader("💳 2. Thông tin khoản vay đề nghị")
         loan_amnt_vnd = st.number_input(
             "Số tiền đề nghị vay (VNĐ)",
-            min_value=10_000_000,
-            max_value=2_500_000_000,
-            step=10_000_000,
+            min_value=5_000_000,
+            max_value=2_000_000_000,
+            step=5_000_000,
             format="%d",
-            value=p["amnt_vnd"] if p else 250_000_000,
+            value=p["amnt_vnd"] if p else 50_000_000,
             key=f"amnt_{selected_preset}",
             help="Tổng giá trị khoản vay khách hàng đề nghị giải ngân.",
         )
